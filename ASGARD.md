@@ -11,6 +11,9 @@ maintained by asgard-ai-platform. Everything follows upstream except the items b
   `oauth.providers.vertex.claude-models` are routed to the Anthropic publisher endpoints
   (`:rawPredict` / `:streamRawPredict`) for Vertex auths that carry a service account.
   Upstream issue: router-for-me/CLIProxyAPI#7506 (closed as unplanned). Upstream PR: router-for-me/CLIProxyAPI#7507.
+- `internal/runtime/executor/antigravity_failover_e2e_test.go`: the no-op line `_ = failA` is
+  removed. `go vet` (copylocks) rejects it because it copies a `sync/atomic.Bool`, and the gate runs
+  `go vet`. Upstream v8.1.10 to v8.1.18 have the line. Drop this item once upstream fixes it.
 - `.github/workflows/asgard-image.yml`: builds and publishes the container image to GHCR.
 - `.github/workflows/asgard-sync.yml` with `.github/scripts/asgard-sync.sh` (tests:
   `asgard-sync.test.sh`) and `.github/scripts/asgard-gate.sh`: follow upstream releases
@@ -222,6 +225,19 @@ failures nor the panic involve our patch. The gate also skipped the credits test
 v8.1.1 to v8.1.4, fixed upstream in v8.1.5 by `41830213`) until `main` contained v8.1.5. v8.1.4 was
 merged and tagged `v8.1.4-asgard.1` by hand. The sync never goes back to versions older than the
 newest image, so it continued with v8.1.5 and did not publish v8.1.2 or v8.1.3.
+
+Upstream v8.1.9 to v8.1.17 were never published as images; `v8.1.18-asgard.1` follows
+`v8.1.8-asgard.1`. The upstream workflows only build, they never run `go test` or `go vet`, so a
+release can carry failing tests. v8.1.9 fails about 34 of its own tests on the plain upstream tag
+(the Antigravity AICode and credits fallback tests: `shouldFallbackAICodeToV1Internal` always
+returns false while the tests added in the same release expect a fallback). v8.1.10 to v8.1.18 fail
+the `go vet` step of the gate on `_ = failA` in
+`internal/runtime/executor/antigravity_failover_e2e_test.go` (copylocks); in local runs v8.1.12 and
+v8.1.13 also had failing tests of their own (`TestApplyPatchNamedLateIdentityActualTransports`,
+`TestAntigravityColdStart_RefreshesExpiredTokenUsingAuthProxy`). None of this involves our patch.
+v8.1.18 was merged by hand and its merge commit deletes the `_ = failA` line, which was still
+present on upstream `main` and `dev` on 2026-12-09. If a later upstream release changes that line,
+the merge conflicts and the sync stops: take upstream's side.
 
 ## When upstream merges the Vertex Claude support
 
