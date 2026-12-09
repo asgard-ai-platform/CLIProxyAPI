@@ -11,6 +11,13 @@ maintained by asgard-ai-platform. Everything follows upstream except the items b
   `oauth.providers.vertex.claude-models` are routed to the Anthropic publisher endpoints
   (`:rawPredict` / `:streamRawPredict`) for Vertex auths that carry a service account.
   Upstream issue: router-for-me/CLIProxyAPI#7506 (closed as unplanned). Upstream PR: router-for-me/CLIProxyAPI#7507.
+- **Vertex AI service account access token cache.** `vertexAccessToken` in
+  `internal/runtime/executor/gemini_vertex_executor.go` wraps the token exchange in
+  `helps.CachedVertexAccessToken` (`internal/runtime/executor/helps/vertex_access_token.go`), so a
+  token is reused until five minutes before it expires instead of signing a JWT and calling the
+  token endpoint on every request. The original exchange moved to `fetchVertexAccessToken`. Fork
+  only, not sent upstream (fork issue #6, PR #7). If a merge conflicts in `vertexAccessToken`,
+  keep the wrapper and the `fetchVertexAccessToken` split.
 - `internal/runtime/executor/antigravity_failover_e2e_test.go`: the no-op line `_ = failA` is
   removed. `go vet` (copylocks) rejects it because it copies a `sync/atomic.Bool`, and the gate runs
   `go vet`. Upstream v8.1.10 to v8.1.18 have the line. Drop this item once upstream fixes it.
