@@ -507,8 +507,9 @@ func (e *GeminiVertexExecutor) executeWithServiceAccount(ctx context.Context, au
 			originalPayloadSource = opts.OriginalRequest
 		}
 		originalPayload := originalPayloadSource
-		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(ctx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, false)
-		body, err = helps.TranslateRequestReturningError(ctx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, false, false)
+		translateCtx := helps.WithPayloadRequestPath(ctx, helps.PayloadRequestPath(opts))
+		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(translateCtx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, false)
+		body, err = helps.TranslateRequestReturningError(translateCtx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, false, false)
 		if err != nil {
 			return resp, err
 		}
@@ -542,8 +543,9 @@ func (e *GeminiVertexExecutor) executeWithServiceAccount(ctx context.Context, au
 	if !isImagenModel(baseModel) {
 		helps.StripVertexOpenAIResponsesToolCallIDsDoc(doc, opts.SourceFormat.String())
 	}
-	baseURL := vertexBaseURL(location)
-	endpointURL := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, location, baseModel, action)
+	effLocation := effectiveVertexLocation(location, baseModel)
+	baseURL := vertexBaseURL(effLocation)
+	endpointURL := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, effLocation, baseModel, action)
 	if opts.Alt != "" && action != "countTokens" {
 		endpointURL = endpointURL + "?$alt=" + url.QueryEscape(opts.Alt)
 	}
@@ -701,8 +703,9 @@ func (e *GeminiVertexExecutor) executeWithAPIKey(ctx context.Context, auth *clip
 		}
 		doc = ojson.NewDoc(body)
 	} else {
-		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(ctx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, false)
-		body, err = helps.TranslateRequestReturningError(ctx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, false, false)
+		translateCtx := helps.WithPayloadRequestPath(ctx, helps.PayloadRequestPath(opts))
+		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(translateCtx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, false)
+		body, err = helps.TranslateRequestReturningError(translateCtx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, false, false)
 		if err != nil {
 			return resp, err
 		}
@@ -884,8 +887,9 @@ func (e *GeminiVertexExecutor) executeStreamWithServiceAccount(ctx context.Conte
 		}
 		doc = ojson.NewDoc(body)
 	} else {
-		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(ctx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, true)
-		body, err = helps.TranslateRequestReturningError(ctx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, true, false)
+		translateCtx := helps.WithPayloadRequestPath(ctx, helps.PayloadRequestPath(opts))
+		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(translateCtx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, true)
+		body, err = helps.TranslateRequestReturningError(translateCtx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, true, false)
 		if err != nil {
 			return nil, err
 		}
@@ -919,8 +923,9 @@ func (e *GeminiVertexExecutor) executeStreamWithServiceAccount(ctx context.Conte
 	if !isImagenModel(baseModel) {
 		helps.StripVertexOpenAIResponsesToolCallIDsDoc(doc, from.String())
 	}
-	baseURL := vertexBaseURL(location)
-	endpointURL := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, location, baseModel, action)
+	effLocation := effectiveVertexLocation(location, baseModel)
+	baseURL := vertexBaseURL(effLocation)
+	endpointURL := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, effLocation, baseModel, action)
 	// Imagen models don't support streaming, skip SSE params
 	if !isImagenModel(baseModel) {
 		if opts.Alt == "" {
@@ -1334,8 +1339,9 @@ func (e *GeminiVertexExecutor) executeStreamWithAPIKey(ctx context.Context, auth
 		}
 		doc = ojson.NewDoc(body)
 	} else {
-		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(ctx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, true)
-		body, err = helps.TranslateRequestReturningError(ctx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, true, false)
+		translateCtx := helps.WithPayloadRequestPath(ctx, helps.PayloadRequestPath(opts))
+		originalTranslated = helps.TranslateRequestWithCodexMultiAgentV2(translateCtx, opts.Headers, e.cfg, from, to, baseModel, originalPayload, true)
+		body, err = helps.TranslateRequestReturningError(translateCtx, opts.Headers, e.cfg, from, to, baseModel, req.Payload, true, false)
 		if err != nil {
 			return nil, err
 		}
@@ -1792,8 +1798,9 @@ func (e *GeminiVertexExecutor) countTokensWithServiceAccount(ctx context.Context
 	}
 	helps.StripVertexOpenAIResponsesToolCallIDsDoc(doc, from.String())
 
-	baseURL := vertexBaseURL(location)
-	url := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, location, baseModel, "countTokens")
+	effLocation := effectiveVertexLocation(location, baseModel)
+	baseURL := vertexBaseURL(effLocation)
+	url := fmt.Sprintf("%s/%s/projects/%s/locations/%s/publishers/google/models/%s:%s", baseURL, vertexAPIVersion, projectID, effLocation, baseModel, "countTokens")
 
 	ctxWithFinalizer := helps.WithPayloadFinalizer(ctx, helps.NewPayloadFinalizer(e.cfg, e.Identifier(), baseModel, to.String(), "", originalTranslatedForPayload, req, opts))
 	helps.FinalizePayloadDoc(ctxWithFinalizer, doc)
@@ -2033,6 +2040,21 @@ func vertexAPICreds(a *cliproxyauth.Auth) (apiKey, baseURL string) {
 	return
 }
 
+// vertexRequiresGlobalLocation reports whether model is only served on Vertex AI's
+// global endpoint (locations/global) and returns 404 on regional endpoints.
+func vertexRequiresGlobalLocation(model string) bool {
+	norm := strings.ToLower(strings.TrimSpace(model))
+	norm = strings.TrimPrefix(norm, "models/")
+	return norm == "gemini-nano-banana-3"
+}
+
+func effectiveVertexLocation(location, model string) string {
+	if vertexRequiresGlobalLocation(model) {
+		return "global"
+	}
+	return location
+}
+
 // vertexAPIKeyModelsURL builds the API-key models endpoint URL.
 //
 // The configured base URL is treated as a full resource prefix when it
@@ -2047,6 +2069,8 @@ func vertexAPIKeyModelsURL(baseURL, model, action string) string {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
 		base = "https://aiplatform.googleapis.com"
+	} else if vertexRequiresGlobalLocation(model) {
+		base = strings.TrimRight(helps.RewriteVertexLocationURL(base, "global"), "/")
 	}
 	if strings.Contains(base, "/publishers/") {
 		return fmt.Sprintf("%s/%s:%s", base, model, action)
