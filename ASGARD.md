@@ -11,6 +11,9 @@ maintained by asgard-ai-platform. Everything follows upstream except the items b
   `oauth.providers.vertex.claude-models` are routed to the Anthropic publisher endpoints
   (`:rawPredict` / `:streamRawPredict`) for Vertex auths that carry a service account.
   Upstream issue: router-for-me/CLIProxyAPI#7506 (closed as unplanned). Upstream PR: router-for-me/CLIProxyAPI#7507.
+  In `internal/config/config_v8.go` the `vertex-claude-models` entry of `buildV8Paths` is on its own
+  line, two lines away from the `xai`/`devin`/`google-ultra` provider line that upstream edits for every
+  new provider. Directly under that line it conflicted at v8.1.20 (#15). Keep it away from that line.
 - **Vertex AI service account access token cache.** `vertexAccessToken` in
   `internal/runtime/executor/gemini_vertex_executor.go` wraps the token exchange in
   `helps.CachedVertexAccessToken` (`internal/runtime/executor/helps/vertex_access_token.go`), so a
