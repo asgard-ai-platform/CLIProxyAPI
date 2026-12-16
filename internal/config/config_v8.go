@@ -133,7 +133,11 @@ func buildV8Paths() []configPath {
 		{"response-compression", "server.response-compression"},
 		{"disable-image-generation", "multimedia.disable-image-generation"}, {"gpt-image-2-base-model", "multimedia.gpt-image-2-base-model"},
 		{"video-result-auth-cache-ttl", "multimedia.video-result-auth-cache-ttl"},
+<<<<<<< HEAD
 		{"vertex-claude-models", "oauth.providers.vertex.claude-models"},
+=======
+		{"codex-video", "multimedia.codex-video"},
+>>>>>>> refs/tags/v8.1.29
 		{"debug", "observability.logs.debug"}, {"logging-to-file", "observability.logs.logging-to-file"},
 		{"logs-max-total-size-mb", "observability.logs.logs-max-total-size-mb"}, {"request-log", "observability.logs.request-log"},
 		{"error-logs-max-files", "observability.logs.error-logs-max-files"},
