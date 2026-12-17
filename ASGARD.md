@@ -93,7 +93,8 @@ the open issues. It stops when:
   it does not close the open ones.
 
 The sync never overwrites an existing `sync/v8.x.y` branch (somebody may be working on it), and it
-deletes the branch only once `main` contains it.
+deletes the branch only once `main` contains it. So the branch keeps the `main` it was made on:
+when `main` moves during a stop, it is no longer a descendant of `main` (see "Syncing by hand").
 
 Only `v8.*` releases are followed. A new major version changes the module path, so it needs a
 decision by hand; the run warns (and says so in its summary) when upstream has one.
@@ -147,12 +148,20 @@ Use this when the automatic sync stopped on a conflict or a failed gate, or to s
 2. Start from `origin/main`, not from a local `main`, which may be behind because the automation
    pushes to it: `git switch -c sync/v8.0.N origin/main`, then
    `git merge --no-ff -m "Merge upstream v8.0.N" v8.0.N`. Merge the release tag, not `upstream/main`.
-   After a stop, the branch `origin/sync/v8.0.N` already holds the attempt: start from it instead
-   (`git switch -c sync/v8.0.N origin/sync/v8.0.N`) and find the markers with `git grep -n '<<<<<<<'`.
+   After a stop, the branch `origin/sync/v8.0.N` holds the attempt. It is a starting point only if
+   `main` has not moved since it was made (the sync never refreshes it), so check first:
+   `git merge-base --is-ancestor origin/main origin/sync/v8.0.N && echo ok`. On `ok`, start from
+   it (`git switch -c sync/v8.0.N origin/sync/v8.0.N`) and find the markers with
+   `git grep -n '<<<<<<<'`. Otherwise ignore the branch and merge again from `origin/main` as above:
+   a fast-forward of `main` to a commit that is not a descendant of it would fail, or drop what was
+   merged in between. This happened at v8.1.20, when #14 was merged while the sync was stopped.
 3. Resolve the conflicts: take upstream's side for everything that is not ours and re-apply our
    patch lines. `git diff v8.0.M..origin/main`, where `v8.0.M` is the upstream version `main` was
-   based on, shows what the patch is. **Do all your changes inside the merge commit**:
-   `git commit -a --amend -m "Merge upstream v8.0.N"`. The sync tags the oldest commit on the
+   based on, shows what the patch is. If a patch line conflicts because it sits next to a line
+   that upstream edits for every release, put it on its own line a few lines away, so that the
+   next release does not conflict again. **Do all your changes inside the merge commit**: when you
+   merge again yourself, `git commit` concludes the merge; when you continue from the attempt
+   branch, use `git commit -a --amend -m "Merge upstream v8.0.N"`. The sync tags the oldest commit on the
    first-parent line of `main` that contains the upstream tag, which is that merge commit, so a
    fix in a separate commit on top would not be in the image.
 4. Verify with the same gate as the automation: `bash .github/scripts/asgard-gate.sh`. It
