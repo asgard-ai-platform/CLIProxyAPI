@@ -16,6 +16,15 @@ maintained by asgard-ai-platform. Everything follows upstream except the items b
   under the `xai`/`devin` provider line it conflicted at v8.1.20 (#15), and under
   `video-result-auth-cache-ttl` it conflicted at v8.1.29 (#18). Keep it outside the upstream slice
   literals.
+  The `vertexClaudeRoute` dispatch sits at the top of `Execute` and `ExecuteStream` in
+  `internal/runtime/executor/gemini_vertex_executor.go`, right after the `responses/compact` guard.
+  That is where upstream adds its own early returns, and it conflicted at v8.1.32, where upstream
+  added the `IsOpenAIImageRequest` dispatch at the same place. Keep both early returns and put
+  upstream's first, ours after it. Claude requests are never image requests, so their routing does
+  not depend on the order, while an image request that names a Claude model ID then gets
+  upstream's own 400 ("does not support Gemini image generation") instead of an images payload
+  sent to `rawPredict`. A new upstream guard that applies to every request also goes before ours.
+  `CountTokens` has the same kind of dispatch and has not conflicted yet.
 - **Vertex AI service account access token cache.** `vertexAccessToken` in
   `internal/runtime/executor/gemini_vertex_executor.go` wraps the token exchange in
   `helps.CachedVertexAccessToken` (`internal/runtime/executor/helps/vertex_access_token.go`), so a

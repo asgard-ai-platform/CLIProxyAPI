@@ -298,6 +298,9 @@ func (e *GeminiVertexExecutor) Execute(ctx context.Context, auth *cliproxyauth.A
 	if opts.Alt == "responses/compact" {
 		return resp, statusErr{code: http.StatusNotImplemented, msg: "/responses/compact not supported"}
 	}
+	if helps.IsOpenAIImageRequest(opts) {
+		return helps.ExecuteGeminiOpenAIImage(ctx, e.Identifier(), auth, req, opts, e.Execute)
+	}
 	if projectID, location, saJSON, ok := e.vertexClaudeRoute(auth, req.Model); ok {
 		return e.executeVertexClaude(ctx, auth, req, opts, projectID, location, saJSON)
 	}
@@ -328,6 +331,9 @@ func (e *GeminiVertexExecutor) ExecuteStream(ctx context.Context, auth *cliproxy
 	ctx = helps.EnsureSessionContext(ctx, opts, req.Payload)
 	if opts.Alt == "responses/compact" {
 		return nil, statusErr{code: http.StatusNotImplemented, msg: "/responses/compact not supported"}
+	}
+	if helps.IsOpenAIImageRequest(opts) {
+		return helps.ExecuteGeminiOpenAIImageStream(ctx, e.Identifier(), auth, req, opts, e.ExecuteStream)
 	}
 	if projectID, location, saJSON, ok := e.vertexClaudeRoute(auth, req.Model); ok {
 		return e.executeVertexClaudeStream(ctx, auth, req, opts, projectID, location, saJSON)
@@ -2205,6 +2211,7 @@ func (e *GeminiVertexExecutor) executeInteractions(ctx context.Context, auth *cl
 	requestPath := helps.PayloadRequestPath(opts)
 	fromProtocol := opts.SourceFormat.String()
 	helps.SanitizeGeminiInteractionsUnsupportedInputIDsDoc(doc, true)
+	helps.SanitizeGeminiInteractionsToolSchemasDoc(doc)
 
 	apiKey, baseURL := vertexAPICreds(auth)
 	var projectID string
@@ -2334,6 +2341,7 @@ func (e *GeminiVertexExecutor) executeInteractionsStream(ctx context.Context, au
 	requestPath := helps.PayloadRequestPath(opts)
 	fromProtocol := opts.SourceFormat.String()
 	helps.SanitizeGeminiInteractionsUnsupportedInputIDsDoc(doc, true)
+	helps.SanitizeGeminiInteractionsToolSchemasDoc(doc)
 	helps.SetBoolIfDifferentDoc(doc, "stream", true)
 
 	apiKey, baseURL := vertexAPICreds(auth)
