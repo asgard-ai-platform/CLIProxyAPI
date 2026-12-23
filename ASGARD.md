@@ -145,7 +145,10 @@ Use this when the automatic sync stopped on a conflict or a failed gate, or to s
    fetched remote does not have. `origin` only has our `-asgard.` tags and `upstream` only has the
    upstream ones, so each plain `git fetch` would wipe the other set. Either pass the `-c` flag
    or run `git config --local fetch.pruneTags false` once in your clone.
-2. Start from `origin/main`, not from a local `main`, which may be behind because the automation
+2. First check that `main` does not have the version yet. If
+   `git merge-base --is-ancestor v8.0.N origin/main` succeeds, do not merge it again, do not continue
+   from the attempt branch and do not rewrite `main`; see "When `main` already has the version" below.
+   Otherwise start from `origin/main`, not from a local `main`, which may be behind because the automation
    pushes to it: `git switch -c sync/v8.0.N origin/main`, then
    `git merge --no-ff --no-commit -m "Merge upstream v8.0.N" v8.0.N`. Merge the release tag, not
    `upstream/main`. `--no-commit` matters: without it a merge without conflicts commits at once, and
@@ -154,11 +157,10 @@ Use this when the automatic sync stopped on a conflict or a failed gate, or to s
    `main` has not moved since it was made (the sync never refreshes it), so check first:
    `git merge-base --is-ancestor origin/main origin/sync/v8.0.N && echo ok`. On `ok`, start from
    it (`git switch -c sync/v8.0.N origin/sync/v8.0.N`) and find the markers with
-   `git grep -n '<<<<<<<'`. Otherwise ignore the branch and merge again from `origin/main` as above:
+   `git grep -n '<<<<<<<'`. Also check every file that the subject of that commit lists: a file
+   deleted on one side conflicts without markers. Otherwise ignore the branch and merge again from `origin/main` as above:
    a fast-forward of `main` to a commit that is not a descendant of it would fail, or drop what was
    merged in between. This happened at v8.1.20, when #14 was merged while the sync was stopped.
-   If `origin/main` already contains the tag (`git merge-base --is-ancestor v8.0.N origin/main`),
-   do not merge it again and do not rewrite `main`; see "When `main` already has the version" below.
 3. Resolve the conflicts: take upstream's side for everything that is not ours and re-apply our
    patch lines. `git diff v8.0.M..origin/main`, where `v8.0.M` is the upstream version `main` was
    based on, shows what the patch is. If a patch line conflicts because it sits where upstream keeps
@@ -174,7 +176,7 @@ Use this when the automatic sync stopped on a conflict or a failed gate, or to s
    - It fails (you continue from the attempt branch, or the merge is already committed locally):
      check that `HEAD^2` is the upstream tag (`git rev-parse HEAD^2 v8.0.N^{commit}` prints the same
      hash twice), then `git commit --amend --no-edit`, or with `-m "Merge upstream v8.0.N"` if the
-     message still says that conflicts are unresolved.
+     subject still has the sync's remark in parentheses.
 
    If more than one version is pending, make one merge commit per version, oldest first, on the same branch,
    and do steps 3 to 5 for each before the next merge. For a version that `main` already contains, the sync
@@ -186,7 +188,9 @@ Use this when the automatic sync stopped on a conflict or a failed gate, or to s
    merge commit as in step 3, then run the gate again.
 5. Check whether upstream added or changed files under `.github/workflows/`. Disable any new
    upstream workflow that runs on tags or pull requests (see Rules).
-6. Fast-forward `main`: `git -c push.followTags=false push origin sync/v8.0.N:main`.
+6. Check that the commit is what you verified: `git status --porcelain` prints nothing (the gate
+   reads the work tree, the push sends `HEAD`) and `git merge-base --is-ancestor v8.0.N HEAD`
+   succeeds. Then fast-forward `main`: `git -c push.followTags=false push origin sync/v8.0.N:main`.
    Run it with `--dry-run` first and check that it updates only `main` and pushes no tag.
    Do not land it with GitHub's merge button: the pull request's merge commit would then be the
    first commit on the first-parent line of `main` that contains the versions, so with several versions
@@ -213,7 +217,8 @@ Check whether `v8.0.N-asgard.1` exists (`git ls-remote origin refs/tags/v8.0.N-a
 
 - It exists and the code has to change: the tag cannot be moved, so publish `-asgard.2` (see
   "Automatic sync").
-- It does not exist and the merge commit is fine: the next sync run tags it.
+- It does not exist and the merge commit is fine: the next sync run tags it. With the automation
+  off, tag it by hand as described above.
 - It does not exist and the code has to change: turn the automation off
   (`gh variable set ASGARD_SYNC_ENABLED --body false -R asgard-ai-platform/CLIProxyAPI`), commit the fix on top of `main`, tag that
   commit `v8.0.N-asgard.1` by hand as described above and turn the automation on again. This works
