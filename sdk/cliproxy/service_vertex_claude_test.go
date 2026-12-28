@@ -2,6 +2,7 @@ package cliproxy
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
@@ -56,6 +57,41 @@ func TestVertexClaudeModels_ServiceAccountGetsModels(t *testing.T) {
 	}
 }
 
+func TestVertexClaudeModels_PreservesGeminiAliasesAndSettings(t *testing.T) {
+	const gemini = "gemini-2.5-pro"
+	const alias = "gemini-public"
+	const claude = "claude-opus-4-5"
+	const contextLength = 123456
+	cfg := &config.Config{
+		VertexClaudeModels: []string{claude},
+		OAuthModelAlias: map[string][]config.OAuthModelAlias{
+			"vertex": {{Name: gemini, Alias: alias, Fork: true}},
+		},
+		OAuthSettings: map[string][]config.OAuthModelSetting{
+			"vertex": {{Name: gemini, MaxContextLength: contextLength}},
+		},
+	}
+	auth := vertexSAAuth("vertex-sa-claude-and-gemini-test")
+	auth.Attributes["openapi_models"] = " GEMINI-2.5-PRO, gemini-2.5-pro "
+	registerVertexClaudeTestAuth(t, cfg, auth)
+
+	counts := make(map[string]int)
+	for _, model := range GlobalModelRegistry().GetModelsForClient(auth.ID) {
+		counts[strings.ToLower(model.ID)]++
+		if model.ID == alias && (model.OAuthAliasSource != gemini || model.ContextLength != contextLength || model.MaxContextLength != contextLength) {
+			t.Errorf("Gemini alias lost its source or context settings: %+v", model)
+		}
+		if model.ID == claude && model.OwnedBy != "anthropic" {
+			t.Errorf("Claude model publisher = %q, want anthropic", model.OwnedBy)
+		}
+	}
+	for _, id := range []string{gemini, alias, claude} {
+		if counts[id] != 1 {
+			t.Errorf("catalog contains %d instances of %q, want 1", counts[id], id)
+		}
+	}
+}
+
 func TestVertexClaudeModels_APIKeyAuthSkipped(t *testing.T) {
 	cfg := &config.Config{VertexClaudeModels: []string{"claude-sonnet-5-5"}}
 	auth := vertexSAAuth("vertex-apikey-claude-test")
@@ -76,6 +112,7 @@ func TestVertexClaudeModels_NonServiceAccountAuthSkipped(t *testing.T) {
 	}{
 		{name: "access token", mutate: func(a *coreauth.Auth) { a.Metadata["access_token"] = "ya29.test" }},
 		{name: "missing service account", mutate: func(a *coreauth.Auth) { delete(a.Metadata, "service_account") }},
+		{name: "empty service account", mutate: func(a *coreauth.Auth) { a.Metadata["service_account"] = map[string]any{} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			auth := vertexSAAuth("vertex-non-sa-claude-test")
